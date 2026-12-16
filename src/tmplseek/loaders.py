@@ -57,7 +57,8 @@ class FileSystemLoader(BaseLoader):
 
     ``searchpath`` is a directory or a sequence of directories (``str`` or
     ``os.PathLike``). Directories are tried in the order given and the first
-    one holding the template wins::
+    one holding the template wins. Environment variables and a leading ``~``
+    are expanded once, when the loader is created::
 
         loader = FileSystemLoader(["site/templates", "shared/templates"])
     """
@@ -65,7 +66,9 @@ class FileSystemLoader(BaseLoader):
     def __init__(self, searchpath, encoding="utf-8", followlinks=False):
         if isinstance(searchpath, (str, os.PathLike)):
             searchpath = [searchpath]
-        self.searchpath = [os.fspath(path) for path in searchpath]
+        self.searchpath = [
+            os.path.expanduser(os.path.expandvars(os.fspath(path))) for path in searchpath
+        ]
         self.encoding = encoding
         self.followlinks = followlinks
 
