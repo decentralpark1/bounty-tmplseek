@@ -68,19 +68,25 @@ class FileSystemLoader(BaseLoader):
         self.searchpath = [os.fspath(path) for path in searchpath]
         self.encoding = encoding
         self.followlinks = followlinks
+        self.path_cache = {}
 
     def get_source(self, template):
         segments = split_template_path(template)
-        for root in self.searchpath:
-            filename = os.path.join(root, *segments)
-            if os.path.isfile(filename):
-                break
-        else:
-            raise TemplateNotFound(template)
+        filename = self.path_cache.get(template)
+        if filename is None or not os.path.isfile(filename):
+            self.path_cache.pop(template, None)
+            for root in self.searchpath:
+                filename = os.path.join(root, *segments)
+                if os.path.isfile(filename):
+                    break
+            else:
+                raise TemplateNotFound(template)
 
         with open(filename, encoding=self.encoding) as handle:
             source = handle.read()
         mtime = os.path.getmtime(filename)
+        filename = os.path.normpath(filename)
+        self.path_cache[template] = filename
 
         def uptodate():
             try:
@@ -88,7 +94,10 @@ class FileSystemLoader(BaseLoader):
             except OSError:
                 return False
 
-        return source, os.path.normpath(filename), uptodate
+        return source, filename, uptodate
+
+    def clear_cache(self):
+        self.path_cache.clear()
 
     def list_templates(self):
         found = set()
