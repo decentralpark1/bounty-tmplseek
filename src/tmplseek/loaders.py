@@ -57,7 +57,9 @@ class FileSystemLoader(BaseLoader):
 
     ``searchpath`` is a directory or a sequence of directories (``str`` or
     ``os.PathLike``). Directories are tried in the order given and the first
-    one holding the template wins::
+    one holding the template wins. An entry may be a ``(path, priority)``
+    tuple with an ``int`` priority (default ``0``); higher priorities are
+    searched first and equal priorities keep the given order::
 
         loader = FileSystemLoader(["site/templates", "shared/templates"])
     """
@@ -65,7 +67,18 @@ class FileSystemLoader(BaseLoader):
     def __init__(self, searchpath, encoding="utf-8", followlinks=False):
         if isinstance(searchpath, (str, os.PathLike)):
             searchpath = [searchpath]
-        self.searchpath = [os.fspath(path) for path in searchpath]
+        entries = []
+        for entry in searchpath:
+            priority = 0
+            if isinstance(entry, tuple):
+                if len(entry) != 2:
+                    raise TypeError("a searchpath tuple must be (path, priority)")
+                entry, priority = entry
+                if not isinstance(priority, int) or isinstance(priority, bool):
+                    raise TypeError("a searchpath priority must be an int")
+            entries.append((priority, os.fspath(entry)))
+        entries.sort(key=lambda item: item[0], reverse=True)
+        self.searchpath = [path for _, path in entries]
         self.encoding = encoding
         self.followlinks = followlinks
 
